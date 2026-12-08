@@ -115,3 +115,22 @@ def test_setup_devs_refuses_endless_or_invalid_duration(token_requests, bad):
     assert res.exit_code != 0
     assert "--duration" in res.output
     assert bodies == []
+
+
+def test_add_dev_existing_dev_from_other_project_gets_rolebindings(tmp_path: Path):
+    """A dev already in user-<dev>.yaml for another project gets RoleBindings for the new one."""
+    r = CliRunner()
+    assert _create(tmp_path).exit_code == 0  # demo: alice on dev, prod
+    res = r.invoke(app, ["create-project", "other", "--repo-url", "git@host:other.git", "--envs", "dev",
+                         "--devs", "bob", "--skip-vault", "--gitops-path", str(tmp_path)])
+    assert res.exit_code == 0, res.output
+
+    res = r.invoke(app, ["add-dev", "other", "--devs", "alice", "--skip-vault", "--gitops-path", str(tmp_path)])
+    assert res.exit_code == 0, res.output
+    text = (tmp_path / USER_FILE.format("alice")).read_text()
+    _assert_sa_and_rolebindings_only(text, "alice", ["demo-dev", "demo-prod", "other-dev"])
+
+    # Idempotent: a second run adds nothing
+    res = r.invoke(app, ["add-dev", "other", "--devs", "alice", "--skip-vault", "--gitops-path", str(tmp_path)])
+    assert res.exit_code == 0, res.output
+    assert (tmp_path / USER_FILE.format("alice")).read_text() == text

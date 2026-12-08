@@ -792,15 +792,31 @@ def add_dev(
     rbac_path = gitops_path / "helm" / "argocd" / "templates" / "argocd-rbac-cm.yaml"
     gitops.ensure_rbac(rbac_path, slug, list(really_new))
 
-    # 6. K8S SERVICEACCOUNT : Créer les fichiers pour chaque nouveau développeur
+    # 6. K8S SERVICEACCOUNT : Créer le fichier d'un nouveau développeur,
+    #    ou ajouter les RoleBindings du projet à celui d'un développeur existant (autre projet)
     k8s_acc_dir = gitops_path / "helm" / "argocd" / "templates" / "k8s-accounts"
     for dev in sorted(really_new):
         user_yaml_file = k8s_acc_dir / f"user-{dev}.yaml"
 
-        typer.echo(f"[INFO] Création fichier K8s complet pour {dev}")
+        if not user_yaml_file.exists():
+            typer.echo(f"[INFO] Création fichier K8s complet pour {dev}")
+            full_content = _user_k8s_accounts_yaml(dev, slug, existing_envs)
+            smart_write(user_yaml_file, full_content, overwrite=False)
+            continue
 
-        full_content = _user_k8s_accounts_yaml(dev, slug, existing_envs)
-        smart_write(user_yaml_file, full_content, overwrite=False)
+        missing_envs = sorted(existing_envs - parse_existing_environments_from_k8s_yaml(user_yaml_file, dev, slug))
+        if not missing_envs:
+            typer.echo(f"[INFO] {dev} a déjà les RoleBindings du projet {slug}")
+            continue
+
+        typer.echo(f"[INFO] Rattachement de {dev} au projet {slug} : RoleBindings {missing_envs}")
+        rolebindings_content = ""
+        for env in missing_envs:
+            rb = render_yaml("k8s-rolebinding.yaml.j2", user=dev, slug=slug, env=env)
+            if rolebindings_content and not rolebindings_content.endswith('\n'):
+                rolebindings_content += '\n'
+            rolebindings_content += "---\n" + rb
+        append_rolebindings_to_yaml(user_yaml_file, rolebindings_content)
 
     # 7. VAULT : Configuration pour les nouveaux développeurs
     if skip_vault:

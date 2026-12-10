@@ -1,3 +1,4 @@
+import os
 import secrets
 import string
 import requests
@@ -10,6 +11,9 @@ __all__ = ["request", "get_or_none", "kv_exists", "provision"]
 
 
 def request(method: str, url: str, token: str, json=None, verify: bool = True):
+    # Same variable as the vault CLI: a private CA (e.g. Vault reached through a kubectl tunnel).
+    if verify is True and os.environ.get("VAULT_CACERT"):
+        verify = os.environ["VAULT_CACERT"]
     headers = {"X-Vault-Token": token}
     r = requests.request(method, url, json=json, headers=headers, timeout=10, verify=verify)
     if not r.ok:

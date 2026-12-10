@@ -41,6 +41,8 @@ Créer `secrets/.env` avec vos variables d'environnement :
 # Vault (optionnel)
 VAULT_ADDR=https://vault.example.com
 VAULT_TOKEN=your-vault-token
+# CA privée de Vault (optionnel), comme pour la CLI vault : Vault joint par un tunnel ou derrière une CA interne
+VAULT_CACERT=/path/to/vault-ca.crt
 
 # Kubernetes API
 KUBE_API=https://kubernetes.example.com:6443

@@ -251,3 +251,37 @@ def test_eso_kubernetes_role_check_error_aborts_without_write(monkeypatch, statu
     with pytest.raises(RuntimeError):
         eso.reconcile_vault(ctx, "demo-prod", ["demo/prod"])
     assert fake.writes == []
+
+
+def _capture_verify(monkeypatch):
+    seen = {}
+
+    def fake(method, url, json=None, headers=None, timeout=None, verify=None):
+        seen["verify"] = verify
+        return FakeResp(200, {})
+
+    monkeypatch.setattr(vault.requests, "request", fake)
+    return seen
+
+
+def test_request_uses_vault_cacert_when_set(monkeypatch, tmp_path):
+    ca = tmp_path / "ca.crt"
+    ca.write_text("x")
+    monkeypatch.setenv("VAULT_CACERT", str(ca))
+    seen = _capture_verify(monkeypatch)
+    vault.request("GET", f"{ADDR}/v1/sys/health", "t")
+    assert seen["verify"] == str(ca)
+
+
+def test_request_keeps_default_verify_without_vault_cacert(monkeypatch):
+    monkeypatch.delenv("VAULT_CACERT", raising=False)
+    seen = _capture_verify(monkeypatch)
+    vault.request("GET", f"{ADDR}/v1/sys/health", "t")
+    assert seen["verify"] is True
+
+
+def test_request_explicit_verify_false_wins_over_vault_cacert(monkeypatch, tmp_path):
+    monkeypatch.setenv("VAULT_CACERT", str(tmp_path / "ca.crt"))
+    seen = _capture_verify(monkeypatch)
+    vault.request("GET", f"{ADDR}/v1/sys/health", "t", verify=False)
+    assert seen["verify"] is False

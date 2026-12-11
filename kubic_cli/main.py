@@ -17,7 +17,9 @@ from .config import DEFAULT_GITOPS_PATH, HARBOR_EMAIL_DOMAIN
 app = typer.Typer(
     help="Kubic CLI - Automatisation GitOps pour Kubernetes\n\nAutomatise la création d'applications dans un environnement Kubic (Argo CD + Vault).\n\nVoir README.md pour la documentation complète.",
     no_args_is_help=True,
-    add_completion=False
+    add_completion=False,
+    # Tracebacks must never print local variables: they hold Vault/K8s/Harbor tokens.
+    pretty_exceptions_show_locals=False,
 )
 
 def _eso_precheck(eso: bool, gitops_path: Path, slug: str, env_list: List[str]):

@@ -15,7 +15,11 @@ def request(method: str, url: str, token: str, json=None, verify: bool = True):
     if verify is True and os.environ.get("VAULT_CACERT"):
         verify = os.environ["VAULT_CACERT"]
     headers = {"X-Vault-Token": token}
-    r = requests.request(method, url, json=json, headers=headers, timeout=10, verify=verify)
+    try:
+        r = requests.request(method, url, json=json, headers=headers, timeout=10, verify=verify)
+    except requests.RequestException as e:
+        # Clean error for the callers (no traceback); the message holds the URL, never the token.
+        raise RuntimeError(f"Vault {method} {url} : {e.__class__.__name__}: {e}") from None
     if not r.ok:
         raise RuntimeError(f"Vault {method} {url} -> {r.status_code}: {r.text}")
     return r.json() if r.text else {}

@@ -285,3 +285,25 @@ def test_request_explicit_verify_false_wins_over_vault_cacert(monkeypatch, tmp_p
     seen = _capture_verify(monkeypatch)
     vault.request("GET", f"{ADDR}/v1/sys/health", "t", verify=False)
     assert seen["verify"] is False
+
+
+TOKEN = "hvs.must-never-be-printed"
+
+
+def test_request_network_error_is_a_clean_runtime_error_without_token(monkeypatch):
+    import requests
+
+    def boom(method, url, json=None, headers=None, timeout=None, verify=None):
+        raise requests.exceptions.SSLError("certificate verify failed: Hostname mismatch")
+
+    monkeypatch.setattr(vault.requests, "request", boom)
+    with pytest.raises(RuntimeError) as e:
+        vault.request("GET", f"{ADDR}/v1/sys/health", TOKEN)
+    assert "SSLError" in str(e.value)
+    assert "Hostname mismatch" in str(e.value)
+    assert TOKEN not in str(e.value)
+
+
+def test_cli_tracebacks_never_show_locals():
+    from kubic_cli.main import app
+    assert app.pretty_exceptions_show_locals is False
